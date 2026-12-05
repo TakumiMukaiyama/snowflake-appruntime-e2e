@@ -1,18 +1,17 @@
 # snowflake-appruntime-e2e
 
-Snowflake App Runtime で動かす Next.js のアプリケーションを、Snowflake に接続したまま E2E テストする構成のサンプルです。
-
-アプリケーションは、期間を指定してカテゴリ別の売上を集計する 1 画面だけを持ちます。
+Snowflake App Runtime で動かす Next.js のアプリケーションをSnowflake に接続したまま E2E テストする構成のサンプル
 
 ## 構成
 
-E2E テストは、デプロイしたアプリケーションを操作しません。GitHub Actions のジョブの中でアプリケーションをビルドして起動し、Playwright で操作します。
+E2E テストは、Snowflake上にデプロイしたアプリケーションを操作しません。
+GitHub Actions のジョブの中でアプリケーションをビルドして起動し、Playwright で操作します。
 
 1. GitHub Actions のジョブがアプリケーションをビルドして起動し、Playwright がブラウザで操作する
 2. アプリケーションは、E2E テスト専用のサービスユーザーに Workload Identity Federation(WIF)で接続する
 3. アプリケーションは、E2E テスト専用のデータベースを読む。テーブルの行は SQL で固定する
 
-E2E テストは `main` へのマージの後に動きます。このサンプルにデプロイのジョブはありません。デプロイを足すときは、ジョブに `needs: e2e` を付けます。E2E テストが失敗したコミットはデプロイされません。
+E2E テストは `main` へのマージの後に動きます。
 
 ## ディレクトリ
 
@@ -35,7 +34,7 @@ E2E テストは `main` へのマージの後に動きます。このサンプ�
 | 経路 | 認証 | 使う場面 |
 |---|---|---|
 | デプロイ後 | Snowflake が渡すセッショントークンと、利用者のトークン | App Runtime の上 |
-| ローカル | GitHub Actions の OIDC トークン(`WORKLOAD_IDENTITY`) | E2E テスト |
+| CICD | GitHub Actions の OIDC トークン(`WORKLOAD_IDENTITY`) | E2E テスト |
 
 ## セットアップ
 
@@ -78,12 +77,3 @@ E2E テストは、GitHub Actions のワークフロー `e2e` の中で動きま
 アプリケーションの接続先と認証は、ジョブの環境変数(`.github/workflows/_app-e2e.yml` の `env`)で渡しています。
 
 期待する値は、`sql/seed.sql` の行から計算しています。
-
-## この構成で確かめられないこと
-
-ジョブの中で起動したアプリケーションを操作するため、App Runtime の上でだけ通る経路は確かめられません。
-
-- セッショントークンと利用者のトークンで接続する経路
-- caller grant による権限の制限
-- Snowflake のログインと、アプリケーションの利用権限による制限
-
