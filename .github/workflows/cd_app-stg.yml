@@ -1,7 +1,7 @@
 name: cd_app-stg
 
-# STG に App Runtime のアプリケーションをデプロイする。
-# デプロイの前に E2E テスト(ジョブ e2e)を動かす。デプロイ(ジョブ deploy)は E2E テストの成功の後に動く
+# main に入ったコミットのアプリケーションで、E2E テスト(ジョブ e2e)を動かす。
+# デプロイのジョブを足すときは、needs: e2e を付けて E2E テストの成功の後に動かす
 on:
   push:
     branches:
@@ -14,47 +14,15 @@ on:
 permissions:
   contents: read
 
-# 同時に 1 つしか動かさないのは、デプロイと E2E テストの実行を重ねないため
+# 同時に 1 つしか動かさないのは、同じサービスユーザーで接続する E2E テストの実行を重ねないため
 concurrency:
   group: cd_app-stg
   cancel-in-progress: false
 
 jobs:
-  # デプロイするものと同じコミットのアプリケーションを起動し、Playwright で操作する
+  # チェックアウトしたコミットのアプリケーションを起動し、Playwright で操作する
   e2e:
     permissions:
       contents: read
       id-token: write # Snowflake の WIF で使う OIDC トークンの取得
     uses: ./.github/workflows/_app-e2e.yml
-
-  deploy:
-    needs: e2e
-    timeout-minutes: 30
-    runs-on: ubuntu-latest
-    # デプロイ用のサービスユーザーとロールは、sql/setup.sql に含めていない
-    environment: stg-snowcli
-    permissions:
-      contents: read
-      id-token: write # Snowflake の WIF で使う OIDC トークンの取得
-    env:
-      SNOWFLAKE_ACCOUNT: ${{ vars.SNOWFLAKE_ORGANIZATION_NAME }}-${{ vars.SNOWFLAKE_ACCOUNT_NAME }}
-      SNOWFLAKE_ROLE: SERVICE_APP_DASHBOARD
-      SNOWFLAKE_WAREHOUSE: WAREHOUSE_CICD
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup Snowflake CLI
-        uses: snowflakedb/snowflake-actions@39282d1b227a23e62b8bf4884d424eee3f64b123 # v3.5.3
-        with:
-          use-oidc: true
-          cli-version: "3.33.0"
-        env:
-          # 新しい版の通知が出ると、action 内の `snow --version 2>&1 | head -1` が exit 120 で失敗するため止める
-          SNOWFLAKE_CLI_IGNORE_NEW_VERSION_WARNING: "true"
-
-      # デプロイ先は app.yml の targets に書く。アップロード、Snowflake 上でのビルド、Application Service の作成または更新を行う
-      - name: Deploy app
-        working-directory: apps/dashboard
-        run: snow app deploy --target stg -x

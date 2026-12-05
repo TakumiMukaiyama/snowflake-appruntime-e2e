@@ -6,7 +6,7 @@
 -- E2E テスト専用のデータベース
 --
 -- GitHub Actions で起動したアプリケーションが、本来のデータベースの代わりに読む。
--- テーブルは MART スキーマに dbt の seed で作る(ここではスキーマだけを作る)。
+-- テーブルと行は sql/seed.sql で作る(ここではスキーマだけを作る)。
 --------------------------------------------------------------------------------
 USE ROLE SYSADMIN;
 
@@ -38,7 +38,7 @@ CREATE ROLE IF NOT EXISTS SERVICE_E2E_DASHBOARD
 GRANT USAGE ON DATABASE E2E_DASHBOARD TO ROLE SERVICE_E2E_DASHBOARD;
 GRANT USAGE ON SCHEMA E2E_DASHBOARD.MART TO ROLE SERVICE_E2E_DASHBOARD;
 GRANT SELECT ON ALL TABLES IN SCHEMA E2E_DASHBOARD.MART TO ROLE SERVICE_E2E_DASHBOARD;
--- ALL だけにしないのは、dbt の seed がテーブルを作り直すと、付与が新しいテーブルに引き継がれないため
+-- ALL だけにしないのは、sql/seed.sql がテーブルを作り直すと、付与が新しいテーブルに引き継がれないため
 GRANT SELECT ON FUTURE TABLES IN SCHEMA E2E_DASHBOARD.MART TO ROLE SERVICE_E2E_DASHBOARD;
 
 -- SECURITYADMIN のまま付与しないのは、warehouse に権限を持たないロールからは warehouse が見えず、エラーになるため

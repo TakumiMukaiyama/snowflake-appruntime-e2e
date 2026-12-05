@@ -10,9 +10,9 @@ E2E テストは、デプロイしたアプリケーションを操作しませ�
 
 1. GitHub Actions のジョブがアプリケーションをビルドして起動し、Playwright がブラウザで操作する
 2. アプリケーションは、E2E テスト専用のサービスユーザーに Workload Identity Federation(WIF)で接続する
-3. アプリケーションは、E2E テスト専用のデータベースを読む。テーブルの行は dbt の seed で固定する
+3. アプリケーションは、E2E テスト専用のデータベースを読む。テーブルの行は SQL で固定する
 
-E2E テストは `main` へのマージの後、STG へのデプロイの前に動きます。E2E テストが失敗したコミットはデプロイされません。
+E2E テストは `main` へのマージの後に動きます。このサンプルにデプロイのジョブはありません。デプロイを足すときは、ジョブに `needs: e2e` を付けます。E2E テストが失敗したコミットはデプロイされません。
 
 ## ディレクトリ
 
@@ -23,10 +23,10 @@ E2E テストは `main` へのマージの後、STG へのデプロイの前に�
 | `apps/dashboard/e2e/` | Playwright のテストケース |
 | `apps/dashboard/playwright.e2e.config.ts` | E2E テストの設定 |
 | `apps/dashboard/app.yml` | App Runtime のマニフェスト |
-| `dbt/` | E2E テスト専用のデータベースに入れる seed |
 | `sql/setup.sql` | E2E テスト専用のデータベース、ロール、サービスユーザーを作る SQL |
+| `sql/seed.sql` | E2E テスト専用のデータベースに、テーブルと固定の行を入れる SQL |
 | `.github/workflows/_app-e2e.yml` | E2E テストのジョブ |
-| `.github/workflows/cd_app-stg.yml` | E2E テストの後にデプロイするワークフロー |
+| `.github/workflows/e2e.yml` | `main` への push で E2E テストを起動するワークフロー |
 
 ## 接続の経路
 
@@ -58,29 +58,26 @@ snow sql -f sql/setup.sql
 
 ネットワークポリシーは、Snowflake が管理するネットワークルール `SNOWFLAKE.NETWORK_SECURITY.GITHUBACTIONS_GLOBAL` を参照します。このルールを使うために、`ACCOUNTADMIN` でアプリケーションロール `SNOWFLAKE.NETWORK_SECURITY_ADMIN` を `SECURITYADMIN` に付与します。
 
-### 2. seed を入れる
+### 2. テストデータを入れる
 
 ```sh
-cd dbt
-dbt seed --target stg
+snow sql -f sql/seed.sql
 ```
 
-dbt の profile(`e2e_sample`)は用意してください。seed を実行するロールには、スキーマ `MART` にテーブルを作る権限が要ります。
+`sql/seed.sql` は、テーブル `E2E_DASHBOARD.MART.DAILY_SALES` を作り直して、固定の行を入れます。行を変えたときは、このファイルを流し直します。
 
 ### 3. GitHub を設定する
 
 - Environment `stg-e2e` を作る
 - 変数 `SNOWFLAKE_ORGANIZATION_NAME` と `SNOWFLAKE_ACCOUNT_NAME` を設定する
 
-デプロイのジョブ(`deploy`)は Environment `stg-snowcli` と、デプロイ用のサービスユーザーとロールを使います。この 2 つは、`sql/setup.sql` に含めていません。
-
 ## E2E テストを動かす
 
-E2E テストは、GitHub Actions のワークフロー `cd_app-stg` の中で動きます。`main` に `apps/dashboard/` の変更を push すると起動します。
+E2E テストは、GitHub Actions のワークフロー `e2e` の中で動きます。`main` に `apps/dashboard/` の変更を push すると起動します。
 
 アプリケーションの接続先と認証は、ジョブの環境変数(`.github/workflows/_app-e2e.yml` の `env`)で渡しています。
 
-期待する値は、seed(`dbt/seeds/e2e_dashboard/daily_sales.csv`)の行から計算しています。
+期待する値は、`sql/seed.sql` の行から計算しています。
 
 ## この構成で確かめられないこと
 

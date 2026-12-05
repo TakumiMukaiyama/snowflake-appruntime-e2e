@@ -1,0 +1,28 @@
+name: e2e
+
+# main に入ったコミットのアプリケーションで、E2E テスト(ジョブ e2e)を動かす。
+# デプロイのジョブを足すときは、needs: e2e を付けて E2E テストの成功の後に動かす
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/dashboard/**"
+      - ".github/workflows/e2e.yml"
+      - ".github/workflows/_app-e2e.yml"
+
+permissions:
+  contents: read
+
+# 同時に 1 つしか動かさないのは、同じサービスユーザーで接続する E2E テストの実行を重ねないため
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+jobs:
+  # チェックアウトしたコミットのアプリケーションを起動し、Playwright で操作する
+  e2e:
+    permissions:
+      contents: read
+      id-token: write # Snowflake の WIF で使う OIDC トークンの取得
+    uses: ./.github/workflows/_app-e2e.yml

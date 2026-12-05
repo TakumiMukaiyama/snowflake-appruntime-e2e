@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-/** 期待する値は、dbt の seed(dbt/seeds/e2e_dashboard/daily_sales.csv)の行から計算する */
+/** 期待する値は、sql/seed.sql の行から計算する */
 
 async function summarize(page: Page, from: string, to: string): Promise<void> {
   await page.goto("/");
