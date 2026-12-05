@@ -1,0 +1,37 @@
+# Snowflake App Runtime のマニフェスト。デプロイ先は --target で選ぶ。
+# install / build / run は省略し、既定の npm ci / npm run build / npm start を使う。
+version: 2
+
+runtime: node
+
+name: DASHBOARD
+schema: DASHBOARD
+
+compute_resource: SERVERLESS
+
+# Serverless は 3600 未満を受け付けない
+auto_suspend_secs: 3600
+
+ignore:
+  - node_modules
+  - .next
+  - .env*
+  - e2e
+  - test-results
+  - playwright-report
+
+targets:
+  stg:
+    name: DASHBOARD
+    database: APP
+    schema: DASHBOARD
+    query_warehouse: WAREHOUSE_APP
+    # 省略すると、ビルドのジョブは呼び出したユーザーの個人用データベースで動く。CI のサービスユーザーで動かすため明示する
+    build_job_location: APP.DASHBOARD
+    environment_variables:
+      - name: APP_MART_DATABASE
+        value: MART
+      - name: APP_MART_SCHEMA
+        value: DASHBOARD
+      - name: APP_QUERY_WAREHOUSE
+        value: WAREHOUSE_APP

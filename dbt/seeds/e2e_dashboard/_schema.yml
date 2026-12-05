@@ -1,0 +1,18 @@
+version: 2
+
+seeds:
+  - name: daily_sales
+    description: "E2E テストでアプリケーションが読む、日別・カテゴリ別の売上。本来のテーブルと同じ列を持つ固定の行"
+    config:
+      # 型を指定しないと dbt が値から推定し、本来のテーブルの型とずれるため
+      column_types:
+        sales_date: date
+        category: varchar
+        amount: number
+    columns:
+      - name: sales_date
+        description: "売上日"
+      - name: category
+        description: "商品のカテゴリ"
+      - name: amount
+        description: "売上金額"

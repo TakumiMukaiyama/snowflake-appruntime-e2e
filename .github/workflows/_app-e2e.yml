@@ -1,0 +1,83 @@
+name: _app-e2e
+
+# アプリケーションを、チェックアウトしたコミットのままこのジョブで起動し、Playwright で操作する。
+# 接続先は STG の E2E テスト専用のデータベース
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  e2e:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+    # WIF の subject は Environment の単位で決まる。デプロイ用と分けるのは、サービスユーザーを分けるため
+    environment: stg-e2e
+    permissions:
+      contents: read
+      id-token: write # Snowflake の WIF で使う OIDC トークンの取得
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/dashboard
+    env:
+      # アプリケーションが読む先(app.yml の stg の値を、E2E テスト専用のデータベースに向けたもの)
+      APP_MART_DATABASE: E2E_DASHBOARD
+      APP_MART_SCHEMA: MART
+      APP_QUERY_WAREHOUSE: WAREHOUSE_CICD
+      # ロールはサービスユーザーの既定のロール。
+      # トークンのファイルのパス SNOWFLAKE_LOCAL_WIF_TOKEN_PATH は、step「Request OIDC token」が GITHUB_ENV に書く
+      SNOWFLAKE_LOCAL_ACCOUNT: ${{ vars.SNOWFLAKE_ORGANIZATION_NAME }}-${{ vars.SNOWFLAKE_ACCOUNT_NAME }}
+      SNOWFLAKE_LOCAL_AUTHENTICATOR: WORKLOAD_IDENTITY
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # イメージの Node.js を使わないのは、App Runtime の実行環境の Node.js に合わせるため
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/dashboard/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      - name: npm run build
+        run: npm run build
+
+      # Snowflake の WIF に渡す OIDC トークンをファイルに書く。アプリケーションは接続のたびにこのファイルを読む。
+      # audience は Snowflake の既定(snowflakecomputing.com)。テストの直前に取るのは、トークンの期限が短いため
+      - name: Request OIDC token
+        env:
+          TOKEN_PATH: ${{ runner.temp }}/snowflake-oidc-token
+        run: |
+          node --input-type=module - <<'EOF'
+          import { writeFileSync } from "node:fs";
+          const response = await fetch(
+            `${process.env.ACTIONS_ID_TOKEN_REQUEST_URL}&audience=snowflakecomputing.com`,
+            { headers: { Authorization: `bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` } },
+          );
+          if (!response.ok) throw new Error(`OIDC トークンを取得できません: ${response.status}`);
+          const { value } = await response.json();
+          console.log(`::add-mask::${value}`);
+          writeFileSync(process.env.TOKEN_PATH, value, { mode: 0o600 });
+          EOF
+          echo "SNOWFLAKE_LOCAL_WIF_TOKEN_PATH=${TOKEN_PATH}" >> "$GITHUB_ENV"
+
+      - name: npm run e2e
+        run: npm run e2e
+
+      # 失敗の原因を追うための Playwright のレポートとトレース
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-report
+          path: |
+            apps/dashboard/playwright-report
+            apps/dashboard/test-results
+          if-no-files-found: ignore
+          retention-days: 7

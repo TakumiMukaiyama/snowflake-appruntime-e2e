@@ -1,0 +1,19 @@
+name: e2e_sample
+version: "1.0.0"
+config-version: 2
+profile: e2e_sample
+
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+# seeds/ の直下は seed の用途ごとのディレクトリ。
+# e2e_dashboard は、E2E テストでアプリケーションが本来のテーブルの代わりに読むテーブル。
+# E2E テスト専用のデータベースは STG にだけあるため、stg 以外のターゲットでは無効にする
+seeds:
+  e2e_sample:
+    e2e_dashboard:
+      +enabled: "{{ target.name == 'stg' }}"
+      +database: E2E_DASHBOARD
+      +schema: MART
